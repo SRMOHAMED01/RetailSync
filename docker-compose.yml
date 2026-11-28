@@ -67,5 +67,44 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-retail_dev_password}
       EVENT_INTERVAL_SECONDS: 2
 
+  airflow:
+    profiles: ["airflow"]
+    build: ./airflow
+    container_name: retailsync-airflow
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      connect: {condition: service_started}
+    ports: ["8080:8080"]
+    command: standalone
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      AIRFLOW_DATA_DIR: /opt/airflow/data
+      CONNECT_URL: http://connect:8083
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      CDC_GROUP_ID: retailsync-airflow-batch
+      CDC_TOPICS: ${CDC_TOPICS:-retail.public.customers,retail.public.products,retail.public.orders,retail.public.order_items,retail.public.payments}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-retailsync}
+      DB_USER: ${POSTGRES_USER:-retail}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-retail_dev_password}
+      DATABRICKS_HOST: ${DATABRICKS_HOST:-}
+      DATABRICKS_TOKEN: ${DATABRICKS_TOKEN:-}
+      DATABRICKS_HTTP_PATH: ${DATABRICKS_HTTP_PATH:-}
+      DATABRICKS_VOLUME_PATH: ${DATABRICKS_VOLUME_PATH:-/Volumes/retailsync/bronze/kafka_landing}
+      DATABRICKS_CDC_JOB_ID: ${DATABRICKS_CDC_JOB_ID:-}
+      KAFKA_EXPORT_MAX_RECORDS: ${KAFKA_EXPORT_MAX_RECORDS:-25000}
+      KAFKA_EXPORT_TIMEOUT_SECONDS: ${KAFKA_EXPORT_TIMEOUT_SECONDS:-180}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/config:/opt/airflow/config:ro
+      - ./dbt:/opt/retailsync/dbt:ro
+      - ./databricks:/opt/retailsync/databricks:ro
+      - airflow_data:/opt/airflow/data
+
 volumes:
   pgdata:
+  airflow_data:

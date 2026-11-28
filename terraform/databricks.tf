@@ -35,6 +35,14 @@ resource "databricks_schema" "gold" {
   comment      = "Gold layer: star schema marts for Power BI"
 }
 
+resource "databricks_volume" "kafka_landing" {
+  name             = "kafka_landing"
+  catalog_name     = databricks_catalog.retailsync.name
+  schema_name      = databricks_schema.bronze.name
+  volume_type      = "MANAGED"
+  comment          = "Durable landing area for Airflow-exported Kafka CDC batches"
+}
+
 output "warehouse_id" {
   value = databricks_sql_endpoint.gold_warehouse.id
 }
@@ -45,4 +53,8 @@ output "warehouse_http_path" {
 
 output "gold_catalog" {
   value = databricks_catalog.retailsync.name
+}
+
+output "kafka_landing_volume_path" {
+  value = "/Volumes/${databricks_catalog.retailsync.name}/${databricks_schema.bronze.name}/${databricks_volume.kafka_landing.name}"
 }
