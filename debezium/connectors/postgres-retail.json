@@ -9,6 +9,7 @@
     "database.dbname": "retailsync",
     "topic.prefix": "retail",
     "plugin.name": "pgoutput",
+    "decimal.handling.mode": "string",
     "slot.name": "retailsync_slot",
     "publication.autocreate.mode": "filtered",
     "table.include.list": "public.customers,public.products,public.orders,public.order_items,public.payments",

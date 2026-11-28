@@ -14,14 +14,15 @@
 import json
 from pathlib import Path
 
-from pyspark.sql import functions as F, types as T
 from delta.tables import DeltaTable
+from pyspark.sql import functions as F
+from pyspark.sql import types as T
 
 BRONZE_CATALOG = "retailsync.bronze"
 SILVER_CATALOG = "retailsync.silver"
 CHECKPOINT_ROOT = "/Volumes/retailsync/checkpoints"
 
-_ENTITIES_PATH = Path(__file__).resolve().parent / "cdc_entities.json"
+_ENTITIES_PATH = Path(__file__).resolve().parent.parent / "cdc_entities.json"
 ENTITIES = json.loads(_ENTITIES_PATH.read_text())
 
 # Map our JSON type strings to Spark types (used to build the envelope schema).
@@ -50,7 +51,7 @@ def _envelope_schema(after):
     ])
 
 
-def upsert_entity(batch, batch_id, entity):
+def upsert_entity(spark, batch, batch_id, entity):
     """ForeachBatch MERGE for one entity. Idempotent on the natural key."""
     cfg = ENTITIES[entity]
     envelope = _envelope_schema(_after_schema(cfg))
@@ -60,10 +61,15 @@ def upsert_entity(batch, batch_id, entity):
         batch.withColumn("e", F.from_json("payload", envelope))
         .select("e.*", "topic", "partition", "offset", "kafka_timestamp", "ingested_at")
     )
+    payload_columns = [
+        F.col(f"after.{field['name']}").alias(field["name"])
+        for field in cfg["after"]
+        if field["name"] != key
+    ]
     src = (
         parsed.select(
-            F.coalesce(f"after.{key}", f"before.{key}").alias(key),
-            "after.*",
+            F.coalesce(F.col(f"after.{key}"), F.col(f"before.{key}")).alias(key),
+            *payload_columns,
             "op",
             "offset",
             "ingested_at",
@@ -93,7 +99,7 @@ def start_silver_stream(spark, entity):
     return (
         spark.readStream.table(cfg["bronze"])
         .writeStream
-        .foreachBatch(lambda b, i: upsert_entity(b, i, entity))
+        .foreachBatch(lambda b, i: upsert_entity(spark, b, i, entity))
         .option("checkpointLocation", checkpoint)
         .start()
     )

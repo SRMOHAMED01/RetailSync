@@ -8,9 +8,11 @@
 # Set KAFKA_BOOTSTRAP_SERVERS to a broker reachable from your Databricks
 # compute (a local `localhost:9092` is NOT reachable from a cloud workspace;
 # use a managed/accessible broker or equivalent network connectivity).
+import os
+
 from pyspark.sql import functions as F
 
-KAFKA_BOOTSTRAP_SERVERS = "CHANGE_ME:9092"
+KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "")
 
 # (topic, bronze_table, checkpoint) per source entity.
 BRONZE_SOURCES = [
@@ -44,6 +46,10 @@ BRONZE_SOURCES = [
 
 def start_bronze_stream(spark, source):
     """Start one append-only Delta streaming query for a single CDC topic."""
+    if not KAFKA_BOOTSTRAP_SERVERS:
+        raise RuntimeError(
+            "Set KAFKA_BOOTSTRAP_SERVERS to a broker reachable from Databricks."
+        )
     raw = (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", KAFKA_BOOTSTRAP_SERVERS)

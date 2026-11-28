@@ -19,6 +19,6 @@ sys.path.append("dbfs:/databricks/common")  # adjust to your import path
 from cdc_silver import start_silver_stream
 
 q = start_silver_stream(spark, "orders")
-print(f"Started silver MERGE for orders -> retailsync.silver.orders")
-print(f"Checkpoint: /Volumes/retailsync/checkpoints/silver_orders")
+print("Started silver MERGE for orders -> retailsync.silver.orders")
+print("Checkpoint: /Volumes/retailsync/checkpoints/silver_orders")
 print(q.status)

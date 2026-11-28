@@ -17,6 +17,6 @@ from cdc_silver import start_silver_stream
 # products has 6 columns: product_id, name, category, price, stock, updated_at.
 # The MERGE uses product_id as the natural key.
 q = start_silver_stream(spark, "products")
-print(f"Started silver MERGE for products -> retailsync.silver.products")
-print(f"Checkpoint: /Volumes/retailsync/checkpoints/silver_products")
+print("Started silver MERGE for products -> retailsync.silver.products")
+print("Checkpoint: /Volumes/retailsync/checkpoints/silver_products")
 print(q.status)
