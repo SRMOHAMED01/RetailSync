@@ -78,7 +78,7 @@ class TestDbtModels(unittest.TestCase):
     def test_sources_point_to_defined_sources(self):
         for name, path in self.models.items():
             text = path.read_text()
-            for src_name, tbl_name in _source_targets(text):
+            for src_name, _tbl_name in _source_targets(text):
                 self.assertIn(
                     src_name, self.sources,
                     f"{name} sources undefined source '{src_name}'",

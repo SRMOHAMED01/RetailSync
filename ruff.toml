@@ -1,0 +1,13 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# These .py files are Databricks notebook entrypoints: Spark, dbutils, and DLT
+# provide globals at runtime; sys.path mutation is required by workspace imports.
+"databricks/bronze/*.py" = ["F821", "I001"]
+"databricks/silver/*.py" = ["F821", "I001"]
+"databricks/quality/dlt_retailsync.py" = ["F821"]
+"databricks/jobs/bronze_silver_batch.py" = ["F821"]

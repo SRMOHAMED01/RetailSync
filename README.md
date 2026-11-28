@@ -72,6 +72,21 @@ docker exec -it retailsync-kafka kafka-console-consumer \
 
 See `docs/runbooks/PRODUCTION.md` for the full deploy order and failure modes.
 
+## Airflow batch orchestration
+
+An optional local Airflow DAG runs the batch path:
+
+`Debezium health check → Kafka CDC JSONL export → Unity Catalog Volume upload → Databricks Bronze/Silver job → dbt build → PostgreSQL/Silver row-count reconciliation`
+
+1. Copy `.env.example` to `.env` and set Databricks host, token, SQL Warehouse HTTP path, and the Databricks CDC job ID. Do not commit `.env`.
+2. Apply Terraform to create the `retailsync.bronze.kafka_landing` Volume.
+3. Import `databricks/jobs/bronze_silver_batch.py` as a Databricks notebook and create a Workflow job with `landing_path` and `entities_json` job parameters.
+4. Start the optional Airflow service with `docker compose --profile airflow up --build -d airflow` and open `http://localhost:8080`.
+
+The DAG is scheduled hourly and can also be triggered manually. Its full setup, offset handling, and troubleshooting steps are in `docs/runbooks/AIRFLOW.md`.
+
+Use the Airflow file-batch route **instead of** the direct Kafka Bronze/Silver streaming notebooks for the same tables; do not run both writers concurrently.
+
 ## Tests
 
 | Suite | Command | What it checks |

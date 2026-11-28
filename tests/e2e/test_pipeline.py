@@ -47,7 +47,7 @@ def _consume(topic, pid, op, from_beginning=True, timeout_ms=20000, max_messages
     ]
     if from_beginning:
         cmd.append("--from-beginning")
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    out = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=90)
     target = f'"product_id":{pid}'
     op_token = f'"op":"{op}"'
     for line in reversed(out.stdout.splitlines()):
@@ -95,7 +95,7 @@ class TestEndToEndPipeline(unittest.TestCase):
         out = subprocess.run(
             ["docker", "exec", "retailsync-kafka", "/opt/kafka/bin/kafka-topics.sh",
              "--bootstrap-server", "localhost:29092", "--list"],
-            capture_output=True, text=True, timeout=30,
+            check=False, capture_output=True, text=True, timeout=30,
         ).stdout.split()
         for t in expected:
             self.assertIn(t, out, f"Missing CDC topic {t}")

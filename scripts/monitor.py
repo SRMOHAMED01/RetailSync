@@ -16,7 +16,8 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 CONNECT_URL = os.getenv("CONNECT_URL", "http://localhost:8083")
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:29092")
@@ -47,7 +48,7 @@ def _http(url, timeout=10):
 def _docker(cmd, timeout=30):
     return subprocess.run(
         ["docker", "exec", "retailsync-kafka", *cmd],
-        capture_output=True, text=True, timeout=timeout,
+        check=False, capture_output=True, text=True, timeout=timeout,
     )
 
 
@@ -81,7 +82,7 @@ def check_message_counts():
                        "--topic", topic, "--from-beginning",
                        "--timeout-ms", "5000", "--max-messages", "100000"],
                       timeout=60)
-        counts[topic] = len([l for l in out.stdout.splitlines() if l.strip()])
+        counts[topic] = len([line for line in out.stdout.splitlines() if line.strip()])
     print(f"[INFO] message counts: {counts}")
     return counts
 
@@ -122,7 +123,7 @@ def check_checkpoint_age():
             return True
         import databricks.sql
         with databricks.sql.connect(
-            server_hostname=host.lstrip("https://"),
+            server_hostname=urlparse(host).hostname,
             http_path=warehouse,
             access_token=token,
         ) as conn, conn.cursor() as cur:
@@ -141,13 +142,13 @@ def check_checkpoint_age():
             """)
             row = cur.fetchone()
             last_event, last_checkpoint = row[0], row[1]
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         event_lag = (now - last_event).total_seconds() / 60 if last_event else None
         ckpt_lag = (now - last_checkpoint).total_seconds() / 60 if last_checkpoint else None
         ok = (event_lag is None or event_lag < 30) and (ckpt_lag is None or ckpt_lag < 30)
         print(f"[{'OK' if ok else 'FAIL'}] last_event_lag={event_lag}min checkpoint_lag={ckpt_lag}min")
         return ok
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - optional Databricks health probe is best-effort.
         print(f"[WARN] checkpoint check error: {e}")
         return True
 
@@ -163,7 +164,7 @@ def check_bronze_silver_counts():
         host = os.getenv("DATABRICKS_HOST", "https://your-workspace.cloud.databricks.com")
         token = os.getenv("DATABRICKS_TOKEN")
         with databricks.sql.connect(
-            server_hostname=host.lstrip("https://"),
+            server_hostname=urlparse(host).hostname,
             http_path=warehouse,
             access_token=token,
         ) as conn, conn.cursor() as cur:
@@ -176,7 +177,7 @@ def check_bronze_silver_counts():
             counts = {t: c for t, c in cur.fetchall()}
         print(f"[INFO] databricks counts: {counts}")
         return counts
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - optional Databricks reconciliation is best-effort.
         print(f"[WARN] databricks reconciliation error: {e}")
         return True
 

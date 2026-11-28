@@ -114,7 +114,7 @@ def main():
             with connect() as conn:
                 generate_event(conn)
             time.sleep(INTERVAL)
-        except Exception as exc:  # pragma: no cover - resilience
+        except Exception as exc:  # noqa: BLE001 - keep the demo simulator alive on transient failures.
             print("simulator error:", exc, flush=True)
             time.sleep(5)
 

@@ -44,7 +44,7 @@ def _consume(topic, pk_col, pk_val, op, from_beginning=True, timeout_ms=20000):
     ]
     if from_beginning:
         cmd.append("--from-beginning")
-    out = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    out = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=90)
     target = f'"{pk_col}":{pk_val}'
     op_token = f'"op":"{op}"'
     for line in reversed(out.stdout.splitlines()):
