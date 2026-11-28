@@ -37,11 +37,14 @@ def _parse_sources_yml():
     import yaml
     text = (MODELS / "sources.yml").read_text()
     data = yaml.safe_load(text)
-    pairs = set()
+    sources = {}
     for src in data.get("sources", []):
         for tbl in src.get("tables", []):
-            pairs.add((src["name"], tbl["name"]))
-    return pairs
+            sources[(src["name"], tbl["name"])] = {
+                "database": src.get("database"),
+                "schema": src["schema"],
+            }
+    return sources
 
 
 def _parse_schema_models():
@@ -77,6 +80,20 @@ class TestDbtGraph(unittest.TestCase):
                 if (src, tbl) not in self.sources:
                     bad.append(f"{f.name}: source('{src}', '{tbl}')")
         self.assertEqual(bad, [], f"Unresolved sources: {bad}")
+
+    def test_sources_match_unity_catalog_layers(self):
+        expected = {
+            ("retailsync_bronze", name): {"database": "retailsync", "schema": "bronze"}
+            for name in (
+                "customers_cdc", "products_cdc", "orders_cdc",
+                "order_items_cdc", "payments_cdc",
+            )
+        }
+        expected.update({
+            ("retailsync_silver", name): {"database": "retailsync", "schema": "silver"}
+            for name in ("customers", "products", "orders", "order_items", "payments")
+        })
+        self.assertEqual(expected, self.sources)
 
     def test_fact_sales_joins_all_dimensions(self):
         sql = (MODELS / "marts" / "fact_sales.sql").read_text()
@@ -115,6 +132,13 @@ class TestDbtGraph(unittest.TestCase):
         # Strip SQL comments so the check is on code, not prose.
         sql = (MODELS / "marts" / "dim_date.sql").read_text()
         sql = re.sub(r"--.*", "", sql)  # remove line comments
+        self.assertIn("created_at", sql)
+        self.assertNotIn("ingested_at", sql)
+
+    def test_daily_sales_uses_a_column_available_in_stg_orders(self):
+        sql = (MODELS / "marts" / "daily_sales.sql").read_text().lower()
+        staging = (MODELS / "staging" / "stg_orders.sql").read_text().lower()
+        self.assertIn("created_at", staging)
         self.assertIn("created_at", sql)
         self.assertNotIn("ingested_at", sql)
 

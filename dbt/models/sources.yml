@@ -1,24 +1,26 @@
 version: 2
 
 sources:
-  - name: retailsync
+  - name: retailsync_bronze
     description: "Raw CDC events persisted by the Bronze streaming layer (append-only Delta)."
-    schema: retailsync
+    database: retailsync
+    schema: bronze
     tables:
-      - name: bronze_customers_cdc
+      - name: customers_cdc
         description: "Raw Debezium envelope for customers (topic, partition, offset, payload)."
-      - name: bronze_products_cdc
+      - name: products_cdc
         description: "Raw Debezium envelope for products."
-      - name: bronze_orders_cdc
+      - name: orders_cdc
         description: "Raw Debezium envelope for orders."
-      - name: bronze_order_items_cdc
+      - name: order_items_cdc
         description: "Raw Debezium envelope for order_items."
-      - name: bronze_payments_cdc
+      - name: payments_cdc
         description: "Raw Debezium envelope for payments."
 
   - name: retailsync_silver
     description: "Current business state after idempotent CDC MERGE (Silver layer)."
-    schema: retailsync
+    database: retailsync
+    schema: silver
     tables:
       - name: customers
         description: "Current customer state (INSERT/UPDATE/DELETE reconciled)."
