@@ -70,6 +70,17 @@ docker exec -it retailsync-kafka kafka-console-consumer \
   --bootstrap-server kafka:9092 --topic retail.public.orders --from-beginning
 ```
 
+## New components added
+
+| File | Purpose |
+|------|---------|
+| `scripts/register_connector.sh` | Idempotent Debezium connector registration (create/update/delete existing first). |
+| `databricks/gold/gold_views.sql` | Gold analytics views: `daily_sales_bi`, `product_sales_bi`, `customer_360_bi`. |
+| `databricks/silver/products_merge.py` | Silver MERGE notebook for `products`. |
+| `databricks/silver/order_items_merge.py` | Silver MERGE notebook for `order_items`. |
+| `databricks/silver/payments_merge.py` | Silver MERGE notebook for `payments`. |
+| `dbt/profiles.yml.template` | dbt profile template with `dev` and `ci` targets. |
+
 See `docs/runbooks/PRODUCTION.md` for the full deploy order and failure modes.
 
 ## Airflow batch orchestration
@@ -98,9 +109,10 @@ Use the Airflow file-batch route **instead of** the direct Kafka Bronze/Silver s
 
 ## Project status
 
-- **Unit tests**: 27 passing
+- **Unit tests**: 33 passing
 - **Integration / E2E**: require Docker — run locally or in CI
 - **dbt**: models materialize against Databricks; run `dbt build --select retailsync+`
+- **All pipeline files present**: schema, simulator, Debezium connector, Bronze streaming, Silver MERGE (all 5 entities), Gold views, batch job, Airflow DAG, DLT quality, Terraform, monitoring, connector registration script.
 
 ## Tech stack
 
