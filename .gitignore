@@ -1,7 +1,56 @@
+# Environment
 .env
+.env.local
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
 .venv/
-target/
-logs/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.eggs/
+*.egg-info/
+dist/
+build/
+
+# IDE / Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
+Thumbs.db
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.terraform.lock.hcl
+
+# Docker
+.docker/
+
+# Airflow
+airflow_logs/
+webserver_config.py
+
+# Databricks
+.databricks/
+dbx/
+
+# Misc
+*.log
+.node_repo_history
