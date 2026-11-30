@@ -1,0 +1,34 @@
+# Terraform backend configuration example.
+#
+# Copy to terraform/backend.tf and fill in your values.
+# Never commit backend.tf — it may contain credentials.
+#
+# Terraform state can contain secrets (tokens, passwords). Always store it
+# in a remote backend with encryption at rest and access controls.
+#
+# Examples:
+#   - AWS S3 + DynamoDB locking
+#   - Azure Blob Storage
+#   - GCS
+#   - Terraform Cloud
+
+# Example: AWS S3 backend
+# terraform {
+#   backend "s3" {
+#     bucket         = "retailsync-terraform-state"
+#     key            = "retailsync/terraform.tfstate"
+#     region         = "us-east-1"
+#     encrypt        = true
+#     dynamodb_table = "retailsync-terraform-locks"
+#   }
+# }
+
+# Example: Azure Blob Storage backend
+# terraform {
+#   backend "azurerm" {
+#     resource_group_name  = "retailsync-rg"
+#     storage_account_name = "retailsyncterraformstate"
+#     container_name       = "tfstate"
+#     key                  = "retailsync.terraform.tfstate"
+#   }
+# }
