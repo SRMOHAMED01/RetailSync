@@ -1,5 +1,10 @@
-# Copy this file to `~/.dbt/profiles.yml` (or CI secret) and fill in your
-# Databricks credentials. NEVER commit this file — see .gitignore.
+# Copy this file to `~/.dbt/profiles.yml` (or inject via CI secrets).
+# NEVER commit this file — it contains credentials. See .gitignore.
+#
+# Required env vars (set in .env or your CI environment):
+#   DATABRICKS_HOST      e.g. https://<workspace>.cloud.databricks.com
+#   DATABRICKS_HTTP_PATH e.g. /sql/1.0/warehouses/<WAREHOUSE_ID>
+#   DATABRICKS_TOKEN     your Databricks personal access token / OAuth token
 retailsync:
   target: dev
   outputs:
@@ -10,4 +15,13 @@ retailsync:
       catalog: retailsync
       schema: gold
       threads: 4
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+    # Optional: a second target for CI/test runs against a dev catalog.
+    ci:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      catalog: retailsync_dev
+      schema: gold
+      threads: 2
       token: "{{ env_var('DATABRICKS_TOKEN') }}"

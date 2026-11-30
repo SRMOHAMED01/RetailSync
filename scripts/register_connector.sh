@@ -1,27 +1,45 @@
 #!/usr/bin/env bash
-# Register (or update) the RetailSync Debezium PostgreSQL connector.
+# Register the Debezium PostgreSQL connector with Kafka Connect.
 #
-# Usage: bash scripts/register_connector.sh [connect-url]
-# Defaults to the local compose stack (http://localhost:8083).
+# Prereqs: docker compose up -d postgres kafka connect
+#   and the services are healthy.
 set -euo pipefail
 
-CONNECT_URL="${1:-http://localhost:8083}"
-CONFIG_FILE="debezium/connectors/postgres-retail.json"
+CONNECT_URL="${CONNECT_URL:-http://localhost:8083}"
+CONNECTOR_FILE="${1:-debezium/connectors/postgres-retail.json}"
 CONNECTOR_NAME="retailsync-postgres"
 
-# POST if absent, PUT (update config) if already registered.
-if curl -fsS "$CONNECT_URL/connectors/$CONNECTOR_NAME/status" >/dev/null 2>&1; then
-  echo "Updating existing connector $CONNECTOR_NAME..."
-  curl -fsS -X PUT "$CONNECT_URL/connectors/$CONNECTOR_NAME/config" \
-    -H 'Content-Type: application/json' \
-    --data "$(python3 -c "import json; print(json.dumps(json.load(open('$CONFIG_FILE'))['config']))")"
-else
-  echo "Registering new connector $CONNECTOR_NAME..."
-  curl -fsS -X POST "$CONNECT_URL/connectors" \
-    -H 'Content-Type: application/json' \
-    --data "@$CONFIG_FILE"
+echo "Waiting for Kafka Connect at ${CONNECT_URL}..."
+for i in $(seq 1 60); do
+  if curl -sf "${CONNECT_URL}/" >/dev/null 2>&1; then
+    echo "Kafka Connect is up."
+    break
+  fi
+  sleep 2
+done
+
+# Delete existing connector if present (idempotent re-registration).
+if curl -sf "${CONNECT_URL}/connectors/${CONNECTOR_NAME}" >/dev/null 2>&1; then
+  echo "Connector ${CONNECTOR_NAME} already exists — deleting first."
+  curl -s -X DELETE "${CONNECT_URL}/connectors/${CONNECTOR_NAME}" >/dev/null
+  sleep 2
 fi
 
-echo
-echo "--- Status ---"
-curl -fsS "$CONNECT_URL/connectors/$CONNECTOR_NAME/status"; echo
+echo "Registering connector from ${CONNECTOR_FILE}..."
+response=$(curl -s -w "\n%{http_code}" -X POST "${CONNECT_URL}/connectors" \
+  -H 'Content-Type: application/json' \
+  --data @"${CONNECTOR_FILE}")
+
+http_code="${response##*$'\n'}"
+body="${response%$'\n'*}"
+
+if [[ "${http_code}" == "201" || "${http_code}" == "200" ]]; then
+  echo "Connector ${CONNECTOR_NAME} registered successfully."
+else
+  echo "Failed to register connector (HTTP ${http_code}):"
+  echo "${body}" | python -m json.tool 2>/dev/null || echo "${body}"
+  exit 1
+fi
+
+echo "Connector status:"
+curl -s "${CONNECT_URL}/connectors/${CONNECTOR_NAME}/status" | python -m json.tool 2>/dev/null || true

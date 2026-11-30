@@ -1,49 +1,81 @@
--- Databricks SQL / dbt Gold — analytics views for Power BI.
--- These are thin wrappers over the dbt Gold models so Power BI can query them
--- directly from the Databricks SQL Warehouse.
+-- RetailSync Gold layer — analytics marts consumed by Power BI and DLT quality.
 --
--- The underlying dbt marts live in the `retailsync` schema:
---   retailsync.gold.fact_sales     (one row per order_item)
---   retailsync.gold.fact_orders    (one row per order)
---   retailsync.gold.dim_customer
---   retailsync.gold.dim_product
---   retailsync.gold.dim_date
+-- These views sit on top of the Silver current-state tables
+-- (retailsync.silver.*) and expose star-schema marts for BI.
 --
--- Run `dbt build` (see dbt/README.md) to materialize the marts, then
--- refresh these views so Power BI always sees current data.
+-- Deploy: run in a Databricks SQL warehouse or notebook against the
+-- `retailsync` catalog. Views are idempotent (CREATE OR REPLACE VIEW).
+--
+-- Views:
+--   daily_sales_bi    — daily rollup: orders, revenue, avg order value
+--   product_sales_bi  — product-level sales: units sold, revenue
+--   customer_360_bi   — customer-level: lifetime spend, order count, avg basket
 
--- 1) Executive Overview: revenue, orders, average basket, trend
-CREATE OR REPLACE VIEW retailsync.gold.daily_sales_bi AS
-select
-    sales_date,
-    count(*) as orders_count,
-    sum(line_total) as revenue,
-    avg(line_total) as avg_order_value
-from retailsync.gold.fact_sales
-group by 1;
+USE CATALOG retailsync;
 
--- 2) Product Analytics: revenue by product
-CREATE OR REPLACE VIEW retailsync.gold.product_sales_bi AS
-select
+-- ---------------------------------------------------------------------------
+-- Daily sales rollup (from Silver orders)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW gold.daily_sales_bi
+COMMENT "Daily sales rollup: orders count, revenue, average order value per sales_date."
+AS
+SELECT
+    CAST(o.created_at AS DATE) AS sales_date,
+    COUNT(DISTINCT o.order_id) AS orders_count,
+    SUM(o.total_amount) AS revenue,
+    AVG(o.total_amount) AS avg_order_value
+FROM silver.orders AS o
+WHERE o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
+GROUP BY CAST(o.created_at AS DATE);
+
+-- ---------------------------------------------------------------------------
+-- Product sales rollup (from Silver order_items + orders + products)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW gold.product_sales_bi
+COMMENT "Product-level sales: units sold, revenue, orders count per product."
+AS
+SELECT
     p.product_id,
-    p.name as product_name,
+    p.name AS product_name,
     p.category,
-    sum(fs.quantity) as units_sold,
-    sum(fs.line_total) as revenue
-from retailsync.gold.fact_sales fs
-join retailsync.gold.dim_product p on p.product_id = fs.product_id
-group by 1, 2, 3;
+    SUM(oi.quantity) AS units_sold,
+    COUNT(DISTINCT oi.order_id) AS orders_count,
+    SUM(oi.quantity * oi.unit_price) AS revenue
+FROM silver.order_items AS oi
+JOIN silver.products AS p
+    ON p.product_id = oi.product_id
+JOIN silver.orders AS o
+    ON o.order_id = oi.order_id
+WHERE o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
+GROUP BY p.product_id, p.name, p.category;
 
--- 3) Customer 360: per-customer spend + order count
-CREATE OR REPLACE VIEW retailsync.gold.customer_360_bi AS
-select
+-- ---------------------------------------------------------------------------
+-- Customer 360 (from Silver customers + orders + order_items + payments)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW gold.customer_360_bi
+COMMENT "Customer 360: lifetime spend, order count, average basket, city."
+AS
+WITH customer_orders AS (
+    SELECT
+        o.customer_id,
+        COUNT(DISTINCT o.order_id) AS orders_count,
+        SUM(o.total_amount) AS lifetime_spend,
+        AVG(o.total_amount) AS avg_basket
+    FROM silver.orders AS o
+    WHERE o.status IN ('PAID', 'SHIPPED', 'DELIVERED')
+    GROUP BY o.customer_id
+)
+SELECT
     c.customer_id,
     c.first_name,
     c.last_name,
+    c.email,
     c.city,
-    count(distinct fs.order_id) as orders_count,
-    coalesce(sum(fs.line_total), 0) as lifetime_spend,
-    coalesce(avg(fs.line_total), 0) as avg_basket
-from retailsync.gold.dim_customer c
-left join retailsync.gold.fact_sales fs on fs.customer_id = c.customer_id
-group by 1, 2, 3, 4;
+    COALESCE(co.orders_count, 0) AS orders_count,
+    COALESCE(co.lifetime_spend, 0) AS lifetime_spend,
+    COALESCE(co.avg_basket, 0) AS avg_basket,
+    c.created_at,
+    c.updated_at
+FROM silver.customers AS c
+LEFT JOIN customer_orders AS co
+    ON co.customer_id = c.customer_id;
